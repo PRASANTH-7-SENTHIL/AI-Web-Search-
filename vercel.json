@@ -9,10 +9,5 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
     }
-  ],
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/login", "destination": "/login.html" },
-    { "source": "/app", "destination": "/app.html" }
   ]
 }
