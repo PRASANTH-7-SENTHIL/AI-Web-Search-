@@ -4,11 +4,15 @@ import time
 import uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+
+_FRONTEND_ROOT = Path(__file__).resolve().parents[2]
+_ALLOWED_STATIC_EXTS = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".json"}
 
 from app.api.router import api_router
 from app.config import settings
@@ -155,11 +159,41 @@ async def handle_unexpected_error(request: Request, exc: Exception):
 app.include_router(api_router, prefix=settings.api_prefix)
 
 
-@app.get("/", tags=["Root"])
+def _serve_frontend_file(filename: str):
+    target = (_FRONTEND_ROOT / filename).resolve()
+    if not str(target).startswith(str(_FRONTEND_ROOT.resolve())):
+        raise HTTPException(status_code=404, detail="Not found")
+    if target.is_file() and target.suffix.lower() in _ALLOWED_STATIC_EXTS:
+        return FileResponse(target)
+    raise HTTPException(status_code=404, detail="Not found")
+
+
+@app.get("/", include_in_schema=False)
 async def root():
+    index_path = _FRONTEND_ROOT / "index.html"
+    if index_path.is_file():
+        return FileResponse(index_path)
     return {
         "service": settings.app_name,
         "version": settings.app_version,
         "health": f"{settings.api_prefix}/health",
         "docs": "/docs",
     }
+
+
+@app.get("/login", include_in_schema=False)
+async def login_page():
+    return _serve_frontend_file("login.html")
+
+
+@app.get("/app", include_in_schema=False)
+async def workspace_page():
+    return _serve_frontend_file("app.html")
+
+
+@app.get("/{filename}", include_in_schema=False)
+async def static_asset(filename: str):
+    # Protect backend/env/source files — serve ONLY safe root frontend assets
+    if filename.startswith(".") or filename in {"vercel.json", "firebase.json", "render.yaml", "requirements.txt"}:
+        raise HTTPException(status_code=404, detail="Not found")
+    return _serve_frontend_file(filename)
