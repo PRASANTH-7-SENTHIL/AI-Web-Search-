@@ -1,0 +1,42 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+firebase-config.js
+**/secrets/
+*service-account*.json
+*.pem
+*.key
+
+# Python / Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Frontend Build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Vector DB & Temporary Data
+backend/data/
+data/
+chroma_db/
+*.sqlite3
+*.log
+tmp/
+temp/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

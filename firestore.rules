@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validTimestamp(val) {
+      return val is timestamp || val is string;
+    }
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User profile: owner-only read/create/update
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.email is string
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() <= 120;
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && (!('fullName' in request.resource.data) || (request.resource.data.fullName is string && request.resource.data.fullName.size() <= 120))
+        && (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber is string);
+      allow delete: if false;
+
+      // Persistent chats: owner-only
+      match /chats/{chatId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 200
+          && request.resource.data.searchMode is string
+          && request.resource.data.isPinned is bool
+          && (!('updatedAt' in request.resource.data) || validTimestamp(request.resource.data.updatedAt));
+
+        // Chat messages subcollection: owner-only
+        match /messages/{messageId} {
+          allow read, delete: if isOwner(userId);
+          allow create: if isOwner(userId)
+            && request.resource.data.role in ['user', 'assistant', 'system']
+            && request.resource.data.content is string
+            && request.resource.data.content.size() <= 32000;
+          allow update: if isOwner(userId)
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.content is string;
+        }
+      }
+
+      // Personal Library metadata ONLY (no Base64 or embeddings)
+      match /library/{fileId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.fileName is string
+          && request.resource.data.fileType is string
+          && request.resource.data.fileSize is int
+          && request.resource.data.fileSize <= 15728640;
+      }
+
+      // Research session metadata ONLY
+      match /research_sessions/{sessionId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.sourceUrl is string
+          && request.resource.data.status is string;
+      }
+    }
+  }
+}
